@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>メモ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📄%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#ffffff;--text:#202124;--sub:#9aa0a6;--other:#3b4f8f;--line:#ececec;--danger:#c5221f;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#1e1f22;--text:#d9d9d9;--sub:#7d8187;--other:#8fa8e8;--line:#2d2f33;--danger:#f28b82}
+}
+:root[data-theme="dark"]{--bg:#1e1f22;--text:#d9d9d9;--sub:#7d8187;--other:#8fa8e8;--line:#2d2f33;--danger:#f28b82}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Yu Gothic UI","Hiragino Sans","Hiragino Kaku Gothic ProN",Meiryo,sans-serif;font-size:15px;line-height:1.8}
+.doc{max-width:720px;margin:0 auto;padding:32px 24px 160px;min-height:100vh}
+.title{display:flex;justify-content:space-between;align-items:baseline;font-size:22px;font-weight:400;margin:0 0 20px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.out{font:inherit;font-size:12px;background:none;border:0;padding:0;color:var(--sub);text-decoration:underline;cursor:pointer;display:none}
+.out.on{display:inline}
+.day{color:var(--sub);font-size:12px;margin:18px 0 4px}
+.line{display:flex;gap:14px;align-items:flex-start;padding:1px 0}
+.t{flex:none;width:40px;color:var(--sub);font-size:12px;line-height:27px;font-variant-numeric:tabular-nums}
+.main{flex:1;min-width:0}
+.body{white-space:pre-wrap;overflow-wrap:anywhere}
+.line.them .body{color:var(--other)}
+.note{color:var(--sub);font-size:12px}
+.acts{display:flex;gap:14px;margin:0 0 4px;font-size:12px}
+.acts button{font:inherit;font-size:12px;background:none;border:0;padding:0;color:var(--sub);text-decoration:underline;cursor:pointer}
+.acts button.danger{color:var(--danger)}
+.line.me .main{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.line.me .main.editing{display:block}
+.line.me .body{flex:1;min-width:0}
+.line.me .acts{flex:none;margin:0;line-height:27px;white-space:nowrap}
+.status{color:var(--sub);font-size:13px;padding:8px 0}
+textarea{display:block;width:100%;border:0;outline:0;resize:none;background:transparent;color:var(--text);
+  font:inherit;line-height:1.8;padding:0;overflow:hidden}
+textarea:disabled{opacity:.5}
+.login{max-width:320px;padding-top:8px}
+.login input{display:block;width:100%;margin:0 0 10px;border:1px solid var(--line);border-radius:6px;padding:7px 10px;font:inherit;background:transparent;color:var(--text);outline:0}
+.login input:focus{border-color:var(--sub)}
+.login button,.send{font:inherit;font-size:14px;color:var(--text);background:none;border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar-in{max-width:720px;margin:0 auto}
+.compose{display:flex;gap:8px;align-items:flex-end}
+.compose textarea{flex:1;width:auto;min-width:0;border:1px solid var(--line);border-radius:6px;padding:7px 10px;max-height:120px;overflow-y:auto;line-height:1.6}
+.compose textarea:focus{border-color:var(--sub)}
+.send{flex:none}
+.send:disabled{opacity:.4;cursor:default}
+#sys{color:var(--sub);font-size:12px;min-height:1.2em;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="doc" id="doc">
+  <h1 class="title"><span>メモ</span><button class="out" id="out" type="button">ログアウト</button></h1>
+  <div id="log"><div class="status">読み込み中…</div></div>
+</div>
+<div class="bar"><div class="bar-in">
+  <div class="compose">
+    <textarea id="t" rows="1" placeholder="ここに入力" disabled></textarea>
+    <button class="send" id="send" type="button" disabled>送信</button>
+  </div>
+  <div id="sys"></div>
+</div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+  // ▼ Firebaseコンソールの「ウェブアプリ」の設定値に書き換えてください
+  var CONFIG={
+    apiKey:"AIzaSyDlzqAI-La5OU3YMPyf4RTnUHdJoKebVYA",
+    authDomain:"hachi-milky-chat.firebaseapp.com",
+    projectId:"hachi-milky-chat",
+    appId:"1:364603812986:web:70a1ea97105f19a52d1fc3"
+  };
+  // ▲ ここまで
+
+  var $=function(id){return document.getElementById(id)};
+  var log=$("log"),t=$("t"),sendBtn=$("send"),sys=$("sys"),outBtn=$("out"),
+      page=document.scrollingElement||document.documentElement;
+  var auth=null,fs=null,col=null,unsub=null,myId=null,sending=false,loaded=false,
+      editingId=null,editDraft="",confirmId=null,lastMsgs=[];
+
+  function pad(n){return n<10?"0"+n:""+n}
+  function fmtTime(ts){var d=new Date(ts);return pad(d.getHours())+":"+pad(d.getMinutes())}
+  function fmtDay(ts){var d=new Date(ts);return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日"}
+  function setStatus(msg){
+    log.textContent="";
+    var d=document.createElement("div");d.className="status";d.textContent=msg;log.appendChild(d);
+  }
+  function mkBtn(label,fn,cls){
+    var x=document.createElement("button");x.type="button";x.textContent=label;
+    if(cls)x.className=cls;x.addEventListener("click",function(e){e.stopPropagation();fn()});return x;
+  }
+  function toBottom(){page.scrollTop=page.scrollHeight}
+
+  function render(msgs){
+    lastMsgs=msgs;
+    var nearBottom=page.scrollHeight-page.scrollTop-page.clientHeight<160;
+    var ae=document.activeElement,
+        hadEdit=!!(ae&&ae.classList&&ae.classList.contains("edit")),
+        selS=hadEdit?ae.selectionStart:0,selE=hadEdit?ae.selectionEnd:0;
+    log.textContent="";
+    if(!msgs.length){setStatus("まだ何も書かれていません。");loaded=true;return;}
+    var lastDay="";
+    msgs.forEach(function(m){
+      var day=fmtDay(m.ts||0);
+      if(day!==lastDay){
+        var dv=document.createElement("div");dv.className="day";dv.textContent=day;log.appendChild(dv);lastDay=day;
+      }
+      var mine=m.uid===myId;
+      var line=document.createElement("div");line.className="line "+(mine?"me":"them");
+      var tm=document.createElement("span");tm.className="t";tm.textContent=fmtTime(m.ts||0);
+      var main=document.createElement("div");main.className="main";
+      line.appendChild(tm);line.appendChild(main);
+
+      if(mine&&editingId===m.id){
+        var ed=document.createElement("textarea");ed.className="edit";ed.rows=2;ed.value=editDraft;
+        ed.addEventListener("input",function(){editDraft=ed.value;ed.style.height="auto";ed.style.height=ed.scrollHeight+"px"});
+        var eac=document.createElement("div");eac.className="acts";
+        eac.appendChild(mkBtn("保存",function(){saveEdit(m.id)}));
+        eac.appendChild(mkBtn("キャンセル",function(){editingId=null;render(lastMsgs)}));
+        main.className="main editing";main.appendChild(ed);main.appendChild(eac);log.appendChild(line);
+        ed.style.height="auto";ed.style.height=ed.scrollHeight+"px";
+        return;
+      }
+
+      var body=document.createElement("div");body.className="body";body.textContent=m.text||"";
+      if(m.edited){
+        var ns=document.createElement("span");ns.className="note";ns.textContent="　（編集済み）";body.appendChild(ns);
+      }
+      main.appendChild(body);
+
+      if(mine){
+        var ac=document.createElement("div");ac.className="acts";
+        if(confirmId===m.id){
+          ac.appendChild(mkBtn("本当に削除",function(){doDelete(m.id)},"danger"));
+          ac.appendChild(mkBtn("やめる",function(){confirmId=null;render(lastMsgs)}));
+        }else{
+          ac.appendChild(mkBtn("編集",function(){startEdit(m)}));
+          ac.appendChild(mkBtn("削除",function(){confirmId=m.id;render(lastMsgs)}));
+        }
+        main.appendChild(ac);
+      }
+      log.appendChild(line);
+    });
+    if(hadEdit){var ne=log.querySelector(".edit");if(ne){ne.focus();try{ne.setSelectionRange(selS,selE)}catch(e){}}}
+    if(nearBottom||!loaded)toBottom();
+    loaded=true;
+  }
+
+  function startEdit(m){
+    editingId=m.id;editDraft=m.text||"";confirmId=null;render(lastMsgs);
+    var ne=log.querySelector(".edit");
+    if(ne){ne.focus();ne.setSelectionRange(ne.value.length,ne.value.length)}
+  }
+  function saveEdit(id){
+    var text=editDraft.trim();
+    if(!text){sys.textContent="空の内容は保存できません";return;}
+    var orig=lastMsgs.filter(function(x){return x.id===id})[0];
+    if(orig&&orig.text===text){editingId=null;render(lastMsgs);return;}
+    col.doc(id).update({text:text,edited:true}).then(function(){
+      editingId=null;sys.textContent="";render(lastMsgs);
+    }).catch(function(){sys.textContent="保存できませんでした"});
+  }
+  function doDelete(id){
+    col.doc(id).delete().then(function(){confirmId=null;sys.textContent=""})
+      .catch(function(){sys.textContent="削除できませんでした"});
+  }
+
+  function autosize(){t.style.height="auto";t.style.height=(t.scrollHeight+2)+"px"}
+  function updateSend(){sendBtn.disabled=!(t.value.trim()&&col)}
+  function submit(){
+    var text=t.value.trim();
+    if(!text||!col||sending)return;
+    sending=true;
+    col.add({uid:myId,text:text,ts:Date.now()}).then(function(){
+      t.value="";autosize();updateSend();sys.textContent="";
+    }).catch(function(){
+      sys.textContent="送信できませんでした";
+    }).then(function(){
+      sending=false;t.focus();
+    });
+  }
+  t.addEventListener("input",function(){autosize();updateSend()});
+  t.addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit();}
+  });
+  sendBtn.addEventListener("click",submit);
+
+  function showLogin(){
+    log.textContent="";
+    var f=document.createElement("form");f.className="login";
+    var em=document.createElement("input");em.type="email";em.placeholder="メールアドレス";em.autocomplete="username";em.required=true;
+    var pw=document.createElement("input");pw.type="password";pw.placeholder="パスワード";pw.autocomplete="current-password";pw.required=true;
+    var bt=document.createElement("button");bt.type="submit";bt.textContent="ログイン";
+    f.appendChild(em);f.appendChild(pw);f.appendChild(bt);log.appendChild(f);
+    f.addEventListener("submit",function(e){
+      e.preventDefault();sys.textContent="";
+      auth.signInWithEmailAndPassword(em.value.trim(),pw.value).catch(function(){
+        sys.textContent="ログインできませんでした";
+      });
+    });
+  }
+
+  function start(){
+    col=fs.collection("messages");loaded=false;
+    setStatus("読み込み中…");
+    t.disabled=false;updateSend();outBtn.classList.add("on");
+    unsub=col.orderBy("ts","desc").limit(300).onSnapshot(function(snap){
+      var arr=snap.docs.map(function(d){
+        var v=d.data()||{};return {id:d.id,uid:v.uid,text:v.text,ts:v.ts,edited:v.edited};
+      });
+      arr.sort(function(a,b){return (a.ts||0)-(b.ts||0)});
+      sys.textContent="";
+      render(arr);
+    },function(err){
+      setStatus(err&&err.code==="permission-denied"
+        ?"このアカウントには権限がありません。"
+        :"読み込めませんでした。");
+    });
+  }
+  function stop(){
+    if(unsub){unsub();unsub=null}
+    col=null;myId=null;lastMsgs=[];editingId=null;confirmId=null;
+    t.value="";t.disabled=true;updateSend();outBtn.classList.remove("on");
+  }
+
+  outBtn.addEventListener("click",function(){if(auth)auth.signOut()});
+
+  if(CONFIG.apiKey.indexOf("YOUR_")===0){
+    setStatus("index.html の CONFIG を、自分のFirebaseの設定値に書き換えてください。");
+    return;
+  }
+  firebase.initializeApp(CONFIG);
+  auth=firebase.auth();fs=firebase.firestore();
+  auth.onAuthStateChanged(function(u){
+    stop();
+    if(u){myId=u.uid;start();}else{showLogin();}
+  });
+})();
+</script>
+</body>
+</html>
